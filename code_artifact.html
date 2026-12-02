@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>極限雪道大挑戰 - 2D 滑雪冒險</title>
+    <!-- 引入 Google Fonts 繁體中文字體與圓體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ice-light: #f0f9ff;
+            --ice-blue: #bae6fd;
+            --sky-primary: #0284c7;
+            --sky-dark: #0369a1;
+            --slate-dark: #0f172a;
+            --accent-orange: #f97316;
+            --accent-red: #ef4444;
+            --accent-green: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            color: var(--slate-dark);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 遊戲主容器 */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 900px;
+            max-height: 100vh;
+            background: #ffffff;
+            box-shadow: 0 20px 50px rgba(2, 132, 199, 0.2);
+            overflow: hidden;
+        }
+
+        @media (min-width: 901px) {
+            #game-wrapper {
+                height: 92vh;
+                border-radius: 24px;
+                border: 4px solid #ffffff;
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+        }
+
+        /* 頂部 HUD 儀表板 */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 14px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hud-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(8px);
+            border: 2px solid #e0f2fe;
+            border-radius: 16px;
+            padding: 8px 14px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #64748b;
+            display: block;
+        }
+
+        .hud-value {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--slate-dark);
+            line-height: 1.1;
+        }
+
+        .hud-value.danger {
+            color: var(--accent-red);
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        /* 進度條區塊 */
+        .progress-container {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(8px);
+            border: 2px solid #e0f2fe;
+            border-radius: 999px;
+            padding: 6px 14px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .progress-bar-bg {
+            flex: 1;
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: visible;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #0284c7, #10b981);
+            border-radius: 999px;
+            transition: width 0.1s linear;
+        }
+
+        /* 時間配速基準線標記 (顯示領先或落後時間線) */
+        .pace-marker {
+            position: absolute;
+            top: -5px;
+            left: 0%;
+            width: 4px;
+            height: 22px;
+            background: #f97316;
+            border: 1.5px solid #ffffff;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(249, 115, 22, 0.6);
+            transform: translateX(-50%);
+            transition: left 0.1s linear;
+            z-index: 5;
+        }
+
+        .pace-marker::after {
+            content: '⏱️';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65rem;
+        }
+
+        .progress-text {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--sky-dark);
+            min-width: 92px;
+            text-align: right;
+        }
+
+        /* 音效切換按鈕 */
+        #sound-btn {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid #bae6fd;
+            border-radius: 14px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.25rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            transition: transform 0.15s, background 0.15s;
+        }
+
+        #sound-btn:hover {
+            transform: scale(1.05);
+            background: #f0f9ff;
+        }
+
+        #sound-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 覆蓋層 (開始畫面 / 結算畫面) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 30;
+            transition: opacity 0.3s ease;
+        }
+
+        .overlay.hidden {
+            display: none;
+            opacity: 0;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 480px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+            border: 4px solid #e0f2fe;
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .game-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--sky-dark);
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+        }
+
+        .game-subtitle {
+            font-size: 0.95rem;
+            color: #475569;
+            margin-bottom: 18px;
+            font-weight: 700;
+        }
+
+        /* 障礙物圖鑑卡片 */
+        .obstacles-guide {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 18px;
+            border: 2px solid #e2e8f0;
+        }
+
+        .obs-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            background: #ffffff;
+            padding: 10px 6px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+        }
+
+        .obs-icon {
+            font-size: 1.8rem;
+            line-height: 1;
+        }
+
+        .obs-name {
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: var(--slate-dark);
+        }
+
+        .obs-desc {
+            font-size: 0.7rem;
+            color: #64748b;
+            line-height: 1.2;
+        }
+
+        /* 操作說明區 */
+        .controls-guide {
+            background: #f0f9ff;
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            text-align: left;
+            font-size: 0.85rem;
+            color: #1e293b;
+            line-height: 1.6;
+            border: 1px solid #bae6fd;
+        }
+
+        .controls-guide strong {
+            color: var(--sky-dark);
+        }
+
+        .kbd {
+            display: inline-block;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-bottom-width: 3px;
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-family: monospace;
+            font-weight: 700;
+            font-size: 0.8rem;
+            color: #334155;
+        }
+
+        /* 按鈕樣式 */
+        .btn-primary {
+            width: 100%;
+            padding: 15px 24px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #ffffff;
+            background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+            border: none;
+            border-radius: 18px;
+            box-shadow: 0 6px 0 #0369a1, 0 12px 20px rgba(2, 132, 199, 0.35);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.05);
+        }
+
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #0369a1, 0 6px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        /* 結算統計數據 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin: 18px 0 22px;
+        }
+
+        .stat-box {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 12px;
+        }
+
+        .stat-box .label {
+            font-size: 0.8rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        .stat-box .val {
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: var(--sky-dark);
+            margin-top: 4px;
+        }
+
+        /* 手機與滑鼠觸控提示控制區 */
+        #touch-controls {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .touch-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(4px);
+            border: 3px solid rgba(2, 132, 199, 0.35);
+            color: var(--sky-dark);
+            font-size: 1.5rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+            cursor: pointer;
+            transition: transform 0.08s, background 0.08s;
+        }
+
+        .touch-btn:active, .touch-btn.active {
+            transform: scale(0.92);
+            background: rgba(186, 230, 253, 0.95);
+            border-color: var(--sky-primary);
+        }
+
+        .touch-btn.small {
+            width: 52px;
+            height: 52px;
+            font-size: 1.1rem;
+        }
+
+        .touch-btn.boost-btn {
+            width: 74px;
+            height: 74px;
+            border-radius: 22px;
+            background: linear-gradient(180deg, rgba(14, 165, 233, 0.9), rgba(2, 132, 199, 0.95));
+            border: 3px solid #ffffff;
+            color: #ffffff;
+            font-size: 0.95rem;
+            flex-direction: column;
+            gap: 2px;
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.4);
+        }
+
+        .touch-btn.boost-btn:active, .touch-btn.boost-btn.active {
+            background: linear-gradient(180deg, #f97316, #ea580c);
+            transform: scale(0.93);
+        }
+
+        /* 撞擊警告橫幅 */
+        #crash-toast {
+            position: absolute;
+            top: 135px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: rgba(239, 68, 68, 0.92);
+            color: white;
+            font-weight: 900;
+            font-size: 1.1rem;
+            padding: 8px 20px;
+            border-radius: 999px;
+            box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s;
+            z-index: 20;
+            white-space: nowrap;
+        }
+
+        #crash-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- 遊戲畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部狀態儀表板 -->
+    <div id="hud">
+        <div class="hud-top-row">
+            <div class="hud-card">
+                <span style="font-size: 1.4rem;">⏱️</span>
+                <div>
+                    <span class="hud-label">剩餘時間</span>
+                    <span id="hud-time" class="hud-value">01:30</span>
+                </div>
+            </div>
+
+            <div class="hud-card">
+                <span style="font-size: 1.4rem;">⚡</span>
+                <div>
+                    <span class="hud-label">滑行時速</span>
+                    <span id="hud-speed" class="hud-value">0 km/h</span>
+                </div>
+            </div>
+
+            <div class="hud-card">
+                <span style="font-size: 1.4rem;">💥</span>
+                <div>
+                    <span class="hud-label">摔倒次數</span>
+                    <span id="hud-falls" class="hud-value">0</span>
+                </div>
+            </div>
+
+            <button id="sound-btn" title="開啟/關閉音效" aria-label="音效開關">🔊</button>
+        </div>
+
+        <!-- 終點距離進度條 (含橘色時間配速基準線) -->
+        <div class="progress-container">
+            <span style="font-size: 1.1rem;">🚩</span>
+            <div class="progress-bar-bg">
+                <div id="progress-fill" class="progress-bar-fill"></div>
+                <div id="pace-marker" class="pace-marker" title="時間配速基準線"></div>
+            </div>
+            <span id="hud-distance" class="progress-text">剩餘 3600m</span>
+        </div>
+    </div>
+
+    <!-- 摔倒提示氣泡 -->
+    <div id="crash-toast">💫 哎呀！滑倒了！快按加速追回時間！</div>
+
+    <!-- 螢幕虛擬按鍵 (支援手機觸控與滑鼠點擊) -->
+    <div id="touch-controls">
+        <div class="touch-group">
+            <button id="btn-left" class="touch-btn" aria-label="向左轉">◀</button>
+            <button id="btn-right" class="touch-btn" aria-label="向右轉">▶</button>
+        </div>
+        <div class="touch-group" style="align-items: center;">
+            <button id="btn-up" class="touch-btn small" title="減速煞車" aria-label="減速">▲</button>
+            <button id="btn-down" class="touch-btn boost-btn" title="按住俯衝加速" aria-label="俯衝加速">
+                <span style="font-size: 1.25rem; line-height: 1;">🔥</span>
+                <span>俯衝加速</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 開始畫面 Modal -->
+    <div id="start-overlay" class="overlay">
+        <div class="modal-card">
+            <div style="font-size: 3rem; margin-bottom: 4px;">⛷️🏔️</div>
+            <h1 class="game-title">極限雪道大挑戰</h1>
+            <p class="game-subtitle" style="color: #dc2626;">🔥 限時 90 秒極限競速！不加速絕對無法過關！</p>
+
+            <!-- 三種障礙物說明 -->
+            <div class="obstacles-guide">
+                <div class="obs-item">
+                    <div class="obs-icon">🌲</div>
+                    <div class="obs-name">高大冷杉</div>
+                    <div class="obs-desc">密集樹林陣<br>撞上立即滑倒</div>
+                </div>
+                <div class="obs-item">
+                    <div class="obs-icon">🪨</div>
+                    <div class="obs-name">雪地巨石</div>
+                    <div class="obs-desc">寬大岩石<br>連續 S 型閃避</div>
+                </div>
+                <div class="obs-item">
+                    <div class="obs-icon">⚪</div>
+                    <div class="obs-name">高速大雪球</div>
+                    <div class="obs-desc">快速橫向滾動<br>小心預判軌跡</div>
+                </div>
+            </div>
+
+            <!-- 操作方式說明 -->
+            <div class="controls-guide">
+                <div><strong>🚀 必勝關鍵：</strong> 全程不加速 90 秒僅能滑行約 80% 距離！請抓準直線空檔按住 <span class="kbd">▼</span> / <span class="kbd">S</span> 或右下角 <strong>🔥俯衝加速</strong>，讓進度超越橘色 ⏱️ 配速線！</div>
+                <div style="margin-top: 6px;"><strong>🎮 轉向與煞車：</strong> <span class="kbd">◀</span> <span class="kbd">▶</span> 或 <span class="kbd">A</span> <span class="kbd">D</span> 左右閃避；<span class="kbd">▲</span>/<span class="kbd">W</span> 減速過彎。</div>
+                <div style="margin-top: 6px; color: #b91c1c;"><strong>⚠️ 嚴格規則：</strong> 撞到障礙物會摔倒硬直 <strong>1.4 秒</strong> 且速度歸零；<strong>90 秒</strong> 內未衝過終點線即挑戰失敗！</div>
+            </div>
+
+            <button id="start-btn" class="btn-primary">接受 90 秒極限挑戰 🚀</button>
+        </div>
+    </div>
+
+    <!-- 結束結算畫面 Modal -->
+    <div id="end-overlay" class="overlay hidden">
+        <div class="modal-card">
+            <div id="end-icon" style="font-size: 3.5rem; margin-bottom: 6px;">🏆</div>
+            <h2 id="end-title" class="game-title">恭喜過關！</h2>
+            <p id="end-subtitle" class="game-subtitle">你成功征服了極限雪道！</p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="label">通關花費時間</div>
+                    <div id="stat-time" class="val">01:12</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">總摔倒次數</div>
+                    <div id="stat-falls" class="val">1 次</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">滑行總距離</div>
+                    <div id="stat-dist" class="val">3600 m</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">最高衝刺時速</div>
+                    <div id="stat-maxspeed" class="val">187 km/h</div>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="btn-primary">再挑戰一次 🔄</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * Web Audio API 音效合成器 (無需外部音檔，純程式產生逼真雪地音效)
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.windGain = null;
+        this.windFilter = null;
+        this.isWindRunning = false;
+        this.boostOsc = null;
+        this.boostGain = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        if (this.windGain && this.ctx) {
+            this.windGain.gain.setTargetAtTime(this.muted ? 0 : 0.04, this.ctx.currentTime, 0.1);
+        }
+        if (this.boostGain && this.ctx && this.muted) {
+            this.boostGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+        return this.muted;
+    }
+
+    // 啟動背景滑行風聲與俯衝加速低頻引擎氣流音
+    startWind() {
+        if (this.muted) return;
+        this.init();
+        if (this.isWindRunning) return;
+
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+        }
+
+        const whiteNoise = this.ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+        whiteNoise.loop = true;
+
+        this.windFilter = this.ctx.createBiquadFilter();
+        this.windFilter.type = 'bandpass';
+        this.windFilter.frequency.value = 350;
+        this.windFilter.Q.value = 1.2;
+
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0.02;
+
+        whiteNoise.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.ctx.destination);
+
+        whiteNoise.start(0);
+
+        // 建立俯衝加速時的氣流共鳴音效
+        this.boostOsc = this.ctx.createOscillator();
+        this.boostOsc.type = 'sine';
+        this.boostOsc.frequency.value = 110;
+
+        this.boostGain = this.ctx.createGain();
+        this.boostGain.gain.value = 0;
+
+        this.boostOsc.connect(this.boostGain);
+        this.boostGain.connect(this.ctx.destination);
+        this.boostOsc.start(0);
+
+        this.isWindRunning = true;
+    }
+
+    // 根據當前速度與是否加速動態調整風聲頻率與音調
+    updateWind(speedRatio, isCrashed, isBoosting = false) {
+        if (!this.isWindRunning || !this.ctx || !this.windGain || !this.windFilter) return;
+        if (this.muted || isCrashed || speedRatio <= 0.05) {
+            this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+            if (this.boostGain) {
+                this.boostGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+            }
+            return;
+        }
+        const targetFreq = 260 + speedRatio * 850;
+        const targetGain = 0.015 + speedRatio * 0.085;
+        this.windFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.08);
+        this.windGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.08);
+
+        if (this.boostOsc && this.boostGain) {
+            const boostTargetGain = isBoosting ? 0.045 : 0;
+            const boostTargetFreq = 120 + speedRatio * 140;
+            this.boostOsc.frequency.setTargetAtTime(boostTargetFreq, this.ctx.currentTime, 0.1);
+            this.boostGain.gain.setTargetAtTime(boostTargetGain, this.ctx.currentTime, 0.1);
+        }
+    }
+
+    // 轉向刷雪聲 (Carving sound)
+    playCarve() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.12);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    }
+
+    // 撞擊障礙物摔倒音效
+    playCrash() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        // 低頻撞擊聲
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(35, now + 0.45);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+
+        // 暈眩鳥鳴聲
+        setTimeout(() => {
+            if (this.muted) return;
+            const t = this.ctx.currentTime;
+            const chime = this.ctx.createOscillator();
+            const cGain = this.ctx.createGain();
+            chime.type = 'sine';
+            chime.frequency.setValueAtTime(880, t);
+            chime.frequency.setValueAtTime(1174, t + 0.1);
+            chime.frequency.setValueAtTime(880, t + 0.2);
+
+            cGain.gain.setValueAtTime(0.08, t);
+            cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+
+            chime.connect(cGain);
+            cGain.connect(this.ctx.destination);
+            chime.start(t);
+            chime.stop(t + 0.35);
+        }, 180);
+    }
+
+    // 過關歡呼勝利音效
+    playWin() {
+        if (this.muted) return;
+        this.init();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+            const now = this.ctx.currentTime + idx * 0.12;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.45);
+        });
+    }
+
+    // 時間到失敗音效
+    playLose() {
+        if (this.muted) return;
+        this.init();
+        const notes = [392.00, 369.99, 349.23, 329.63]; // G4 -> E4 下降音階
+        notes.forEach((freq, idx) => {
+            const now = this.ctx.currentTime + idx * 0.18;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * 遊戲核心設定與變數
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sound = new SoundEngine();
+
+// 遊戲常數設定 (嚴格 90 秒挑戰：不加速最高僅能滑行 ~2880m / 80%，必須主動加速衝刺才能抵達 3600m)
+const GAME_DURATION = 90;           // 限時 90 秒 (1分30秒)
+const GOAL_DISTANCE = 3600;         // 終點總距離 (3600 公尺，平均需達 40 m/s 才能過關)
+const PIXELS_PER_METER = 16;        // 1 公尺對應畫布像素高度
+
+// 遊戲狀態列舉
+const STATE = {
+    START: 'START',
+    PLAYING: 'PLAYING',
+    WON: 'WON',
+    LOST: 'LOST'
+};
+
+let currentState = STATE.START;
+let lastFrameTime = 0;
+let remainingTime = GAME_DURATION;
+let distanceTraveled = 0;           // 已滑行公尺數
+let fallCount = 0;                  // 摔倒次數
+let maxSpeedReached = 0;            // 最高時速記錄
+let screenShake = 0;                // 撞擊震動效果
+let lastCarveSoundTime = 0;
+
+// 玩家物件
+const player = {
+    x: 0,
+    y: 0,
+    vx: 0,                          // 水平速度 (px/s)
+    speed: 0,                       // 垂直向下滑行速度 (m/s)
+    baseSpeed: 32,                  // 預設巡航速度 (32 m/s * 90s = 2880m -> 僅達 80% 距離，不加速必敗)
+    minSpeed: 18,                   // 煞車最低速度 (m/s -> ~65 km/h)
+    maxSpeed: 54,                   // 俯衝最高速度 (54 m/s -> ~194 km/h，積極加速可於 70~82 秒內完賽)
+    angle: 0,                       // 滑雪板朝向角度 (弧度)
+    crashed: false,                 // 是否處於滑倒硬直狀態
+    crashTimer: 0,                  // 摔倒剩餘暈眩時間 (秒)
+    invulnerableTimer: 0,           // 起身後的短暫無敵閃爍時間 (秒)
+    isBoosting: false,              // 是否正在俯衝加速
+    radius: 15                      // 碰撞半徑
+};
+
+// 輸入控制狀態
+const keys = {
+    left: false,
+    right: false,
+    up: false,
+    down: false
+};
+
+// 場景物件陣列
+let obstacles = [];
+let skiTracks = [];                 // 雙條滑雪板雪地軌跡
+let snowflakes = [];                // 飄落雪花粒子
+let sprayParticles = [];            // 轉向與摔倒噴濺的雪花粒子
+let speedLines = [];                // 俯衝加速時的藍色速度氣流線
+let distanceMarkers = [];           // 路邊距離標示牌 (每 500m)
+
+/**
+ * ============================================================================
+ * 畫布自適應調整
+ * ============================================================================
+ */
+function resizeCanvas() {
+    const wrapper = document.getElementById('game-wrapper');
+    canvas.width = wrapper.clientWidth;
+    canvas.height = wrapper.clientHeight;
+
+    // 玩家固定在畫面上方約 28% 的位置，方便看清前方障礙物
+    player.y = Math.min(220, canvas.height * 0.28);
+    if (currentState === STATE.START) {
+        player.x = canvas.width / 2;
+    } else {
+        player.x = Math.max(30, Math.min(canvas.width - 30, player.x));
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+
+/**
+ * ============================================================================
+ * 初始化與重置遊戲
+ * ============================================================================
+ */
+function initSnowflakes() {
+    snowflakes = [];
+    const count = Math.floor((canvas.width * canvas.height) / 9000);
+    for (let i = 0; i < count; i++) {
+        snowflakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: 1.5 + Math.random() * 3,
+            speedY: 40 + Math.random() * 80,
+            speedX: -20 + Math.random() * 40,
+            alpha: 0.4 + Math.random() * 0.5
+        });
+    }
+}
+
+function resetGame() {
+    resizeCanvas();
+    remainingTime = GAME_DURATION;
+    distanceTraveled = 0;
+    fallCount = 0;
+    maxSpeedReached = 0;
+    screenShake = 0;
+
+    player.x = canvas.width / 2;
+    player.y = Math.min(220, canvas.height * 0.28);
+    player.vx = 0;
+    player.speed = player.baseSpeed;
+    player.angle = 0;
+    player.crashed = false;
+    player.crashTimer = 0;
+    player.invulnerableTimer = 0;
+    player.isBoosting = false;
+
+    obstacles = [];
+    skiTracks = [];
+    sprayParticles = [];
+    speedLines = [];
+    distanceMarkers = [];
+
+    // 預先在下方生成初始障礙物 (從 75m 處開始，節奏更緊湊)
+    for (let m = 75; m < 520; m += 16) {
+        spawnObstacleRow(m);
+    }
+
+    // 建立每 500 公尺的路標
+    for (let m = 500; m < GOAL_DISTANCE; m += 500) {
+        distanceMarkers.push({
+            distance: m,
+            passed: false
+        });
+    }
+
+    initSnowflakes();
+    updateHUD();
+}
+
+/**
+ * ============================================================================
+ * 生成三種不同類型的障礙物 (高難度密集配置與交錯路線)
+ * 類型 1: 'tree' (高大冷杉樹 - 細長樹幹碰撞箱，視覺高聳)
+ * 類型 2: 'rock' (雪地巨石 - 寬扁橢圓碰撞箱)
+ * 類型 3: 'snowball' (滾動大雪球 - 圓形碰撞箱，高速橫向滾動)
+ * ============================================================================
+ */
+function spawnObstacleRow(targetDistanceMeter) {
+    // 終點線前 45 公尺清空緩衝區，方便衝刺過線
+    if (targetDistanceMeter > GOAL_DISTANCE - 45) return;
+
+    // 隨著距離推進，障礙物密度顯著提高 (最多同排 3 個形成交錯陣型，但保留閃避通道)
+    const progress = targetDistanceMeter / GOAL_DISTANCE;
+    let count = 1;
+    const roll = Math.random();
+    if (roll < 0.25 + progress * 0.45) {
+        count = 3;
+    } else if (roll < 0.65 + progress * 0.25) {
+        count = 2;
+    }
+
+    const margin = 40;
+    const usableWidth = canvas.width - margin * 2;
+    // 預留一個隨機安全通道中心點，確保再密集也一定有路可走
+    const safeLaneX = margin + 45 + Math.random() * Math.max(60, usableWidth - 90);
+    const safeLaneHalfWidth = 52;
+
+    for (let i = 0; i < count; i++) {
+        const randType = Math.random();
+        let type = 'tree';
+        if (randType < 0.38) {
+            type = 'tree';
+        } else if (randType < 0.70) {
+            type = 'rock';
+        } else {
+            type = 'snowball';
+        }
+
+        const x = margin + Math.random() * usableWidth;
+
+        // 靜態障礙物避開預留的安全通道，保證玩家技術夠好就能 S 型穿梭
+        if (type !== 'snowball' && Math.abs(x - safeLaneX) < safeLaneHalfWidth) {
+            continue;
+        }
+
+        // 避免同一排兩個障礙物重疊太近
+        if (obstacles.some(o => Math.abs(o.distance - targetDistanceMeter) < 10 && Math.abs(o.x - x) < 62)) {
+            continue;
+        }
+
+        if (type === 'tree') {
+            const scale = 0.88 + Math.random() * 0.45;
+            obstacles.push({
+                type: 'tree',
+                x: x,
+                distance: targetDistanceMeter,
+                scale: scale,
+                hitRadiusX: 12 * scale,
+                hitRadiusY: 12 * scale
+            });
+        } else if (type === 'rock') {
+            const scale = 0.92 + Math.random() * 0.42;
+            obstacles.push({
+                type: 'rock',
+                x: x,
+                distance: targetDistanceMeter,
+                scale: scale,
+                hitRadiusX: 24 * scale,
+                hitRadiusY: 14 * scale
+            });
+        } else if (type === 'snowball') {
+            const scale = 0.9 + Math.random() * 0.35;
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            // 滾動雪球橫向速度更快，且隨關卡進度提升
+            const speedBonus = 1 + progress * 0.45;
+            obstacles.push({
+                type: 'snowball',
+                x: x,
+                distance: targetDistanceMeter,
+                scale: scale,
+                vx: dir * (115 + Math.random() * 110) * speedBonus,
+                rotation: Math.random() * Math.PI * 2,
+                hitRadiusX: 19 * scale,
+                hitRadiusY: 19 * scale
+            });
+        }
+    }
+}
+
+/**
+ * ============================================================================
+ * 玩家摔倒處理邏輯
+ * ============================================================================
+ */
+function triggerCrash() {
+    if (player.crashed || player.invulnerableTimer > 0) return;
+
+    player.crashed = true;
+    player.isBoosting = false;
+    player.crashTimer = 1.4;        // 摔倒暈眩硬直 1.4 秒
+    player.speed = 0;               // 速度歸零
+    player.vx = 0;
+    fallCount++;
+    screenShake = 15;
+    const toast = document.getElementById('crash-toast');
+    toast.classList.add('show');
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 1400);
+}
+
+/**
+ * ============================================================================
+ * 遊戲主更新迴圈 (Physics & Logic)
+ * ============================================================================
+ */
+function update(dt) {
+    // 更新背景飄雪
+    snowflakes.forEach(s => {
+        s.y += (s.speedY + (currentState === STATE.PLAYING ? player.speed * 6 : 20)) * dt;
+        s.x += s.speedX * dt;
+        if (s.y > canvas.height) {
+            s.y = -10;
+            s.x = Math.random() * canvas.width;
+        }
+        if (s.x < 0) s.x = canvas.width;
+        if (s.x > canvas.width) s.x = 0;
+    });
+
+    // 更新雪花噴濺粒子
+    for (let i = sprayParticles.length - 1; i >= 0; i--) {
+        const p = sprayParticles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+            sprayParticles.splice(i, 1);
+        }
+    }
+
+    // 更新加速氣流速度線
+    for (let i = speedLines.length - 1; i >= 0; i--) {
+        const line = speedLines[i];
+        line.y -= line.vy * dt;
+        line.life -= dt;
+        if (line.life <= 0 || line.y < -60) {
+            speedLines.splice(i, 1);
+        }
+    }
+
+    if (screenShake > 0) {
+        screenShake = Math.max(0, screenShake - dt * 45);
+    }
+
+    if (currentState !== STATE.PLAYING) {
+        sound.updateWind(0, false, false);
+        return;
+    }
+
+    // 1. 倒數計時更新
+    remainingTime -= dt;
+    if (remainingTime <= 0) {
+        remainingTime = 0;
+        endGame(false);
+        return;
+    }
+
+    // 2. 處理玩家狀態 (摔倒中 vs 正常滑行)
+    if (player.crashed) {
+        player.crashTimer -= dt;
+        player.isBoosting = false;
+        sound.updateWind(0, true, false);
+        if (player.crashTimer <= 0) {
+            // 重新站起來繼續滑行
+            player.crashed = false;
+            player.invulnerableTimer = 1.3; // 給予 1.3 秒無敵保護避免連續卡死
+            player.speed = player.minSpeed + 6;
+            player.angle = 0;
+        }
+    } else {
+        if (player.invulnerableTimer > 0) {
+            player.invulnerableTimer -= dt;
+        }
+
+        // 垂直速度控制 (上鍵減速、下鍵俯衝加速、放開則恢復基礎巡航速度)
+        let targetSpeed = player.baseSpeed;
+        player.isBoosting = false;
+
+        if (keys.down) {
+            targetSpeed = player.maxSpeed;
+            player.isBoosting = true;
+        } else if (keys.up) {
+            targetSpeed = player.minSpeed;
+        }
+        player.speed += (targetSpeed - player.speed) * 3.6 * dt;
+
+        // 俯衝加速時產生藍色高速氣流線特效
+        if (player.isBoosting && Math.random() < 0.75) {
+            speedLines.push({
+                x: Math.random() * canvas.width,
+                y: canvas.height + 20,
+                vy: 750 + Math.random() * 450,
+                len: 35 + Math.random() * 45,
+                life: 0.45
+            });
+        }
+
+        // 左右轉向控制 (高速俯衝時需要更敏銳的轉向響應)
+        const turnAccel = 1120;
+        const maxVx = 385;
+        if (keys.left && !keys.right) {
+            player.vx -= turnAccel * dt;
+            if (performance.now() - lastCarveSoundTime > 240) {
+                sound.playCarve();
+                lastCarveSoundTime = performance.now();
+            }
+        } else if (keys.right && !keys.left) {
+            player.vx += turnAccel * dt;
+            if (performance.now() - lastCarveSoundTime > 240) {
+                sound.playCarve();
+                lastCarveSoundTime = performance.now();
+            }
+        } else {
+            // 阻尼回正
+            player.vx *= Math.pow(0.035, dt);
+        }
+
+        player.vx = Math.max(-maxVx, Math.min(maxVx, player.vx));
+        player.x += player.vx * dt;
+
+        // 邊界限制
+        const borderPadding = 28;
+        if (player.x < borderPadding) {
+            player.x = borderPadding;
+            player.vx = 0;
+        } else if (player.x > canvas.width - borderPadding) {
+            player.x = canvas.width - borderPadding;
+            player.vx = 0;
+        }
+
+        // 計算滑雪板傾斜角度
+        player.angle = (player.vx / maxVx) * 0.58;
+
+        // 轉向或加速時產生雪花噴濺粒子
+        if ((Math.abs(player.vx) > 85 || player.isBoosting) && Math.random() < 0.7) {
+            sprayParticles.push({
+                x: player.x - Math.sign(player.vx || (Math.random() - 0.5)) * 10,
+                y: player.y + 12,
+                vx: -player.vx * 0.35 + (Math.random() - 0.5) * 50,
+                vy: -55 - Math.random() * 55,
+                r: 2 + Math.random() * 2.5,
+                life: 0.35,
+                maxLife: 0.35
+            });
+        }
+
+        // 記錄雙條滑雪板雪地軌跡
+        skiTracks.push({
+            x: player.x,
+            distance: distanceTraveled,
+            angle: player.angle
+        });
+        if (skiTracks.length > 140) {
+            skiTracks.shift();
+        }
+
+        // 更新風聲與加速氣流音效
+        const speedRatio = (player.speed - player.minSpeed) / (player.maxSpeed - player.minSpeed);
+        sound.updateWind(Math.max(0.1, speedRatio), false, player.isBoosting);
+    }
+
+    // 3. 推進滑行距離
+    const deltaDist = player.speed * dt;
+    distanceTraveled += deltaDist;
+
+    const currentKmh = Math.round(player.speed * 3.6);
+    if (currentKmh > maxSpeedReached) {
+        maxSpeedReached = currentKmh;
+    }
+
+    // 檢查是否抵達終點線！
+    if (distanceTraveled >= GOAL_DISTANCE) {
+        distanceTraveled = GOAL_DISTANCE;
+        updateHUD();
+        endGame(true);
+        return;
+    }
+
+    // 4. 動態生成前方新障礙物 (越靠近終點間距越短、難度越高)
+    const progress = Math.min(1, distanceTraveled / GOAL_DISTANCE);
+    const farthestObs = obstacles.length > 0 ? obstacles[obstacles.length - 1].distance : distanceTraveled;
+    const spawnHorizon = distanceTraveled + (canvas.height / PIXELS_PER_METER) + 65;
+    if (farthestObs < spawnHorizon) {
+        const minGap = 15 - progress * 4.5; // 從 15m 逐漸縮短至 10.5m
+        const nextDist = Math.max(farthestObs + minGap + Math.random() * 9, distanceTraveled + 55);
+        spawnObstacleRow(nextDist);
+    }
+
+    // 5. 更新障礙物位置（滾動雪球橫向移動）與碰撞檢測
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+
+        // 類型 3：滾動大雪球會橫向移動並在雪道兩側反彈
+        if (obs.type === 'snowball') {
+            obs.x += obs.vx * dt;
+            obs.rotation += (obs.vx * dt) / (18 * obs.scale);
+            const wallMargin = 35;
+            if (obs.x < wallMargin) {
+                obs.x = wallMargin;
+                obs.vx = Math.abs(obs.vx);
+            } else if (obs.x > canvas.width - wallMargin) {
+                obs.x = canvas.width - wallMargin;
+                obs.vx = -Math.abs(obs.vx);
+            }
+        }
+
+        // 計算障礙物在螢幕上的 Y 座標
+        const obsScreenY = player.y + (obs.distance - distanceTraveled) * PIXELS_PER_METER;
+
+        // 碰撞檢測 (橢圓距離判定，手感更精準公平)
+        if (!player.crashed && player.invulnerableTimer <= 0) {
+            const dx = Math.abs(player.x - obs.x);
+            const dy = Math.abs(player.y - obsScreenY);
+            const combinedRx = player.radius * 0.75 + obs.hitRadiusX;
+            const combinedRy = player.radius * 0.75 + obs.hitRadiusY;
+
+            if (dx < combinedRx && dy < combinedRy) {
+                triggerCrash();
+            }
+        }
+
+        // 移除已經滑過畫面頂端遠去的障礙物
+        if (obsScreenY < -120) {
+            obstacles.splice(i, 1);
+        }
+    }
+
+    updateHUD();
+}
+
+/**
+ * ============================================================================
+ * 繪製畫面 (Canvas Rendering)
+ * ============================================================================
+ */
+function draw() {
+    ctx.save();
+
+    // 撞擊震動偏移
+    if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    // 1. 清空背景並繪製雪地細微光影紋理
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 繪製雪道兩側安全界線標記旗幟
+    drawSideFlags();
+
+    // 2. 繪製每 500 公尺距離標示線與終點線
+    drawDistanceMarkers();
+    drawFinishLine();
+
+    // 3. 繪製滑雪板留下的雙條雪地軌跡
+    drawSkiTracks();
+
+    // 4. 依 Y 軸深度排序繪製「玩家」與「障礙物」，營造立體遮擋層次感
+    const renderList = [];
+
+    renderList.push({
+        y: player.y,
+        drawFn: () => drawPlayer()
+    });
+
+    obstacles.forEach(obs => {
+        const screenY = player.y + (obs.distance - distanceTraveled) * PIXELS_PER_METER;
+        if (screenY > -100 && screenY < canvas.height + 120) {
+            renderList.push({
+                y: screenY,
+                drawFn: () => drawObstacle(obs, screenY)
+            });
+        }
+    });
+
+    // Y 座標越小（越上方）越先畫，Y 座標越大（越下方）越晚畫以覆蓋上方物件
+    renderList.sort((a, b) => a.y - b.y);
+    renderList.forEach(item => item.drawFn());
+
+    // 5. 繪製雪花噴濺粒子與天空飄雪
+    drawParticles();
+
+    // 6. 繪製俯衝加速氣流速度線
+    drawSpeedLines();
+
+    ctx.restore();
+}
+
+// 繪製俯衝加速時的藍色速度線與玩家衝刺光暈
+function drawSpeedLines() {
+    if (speedLines.length === 0 && !player.isBoosting) return;
+
+    ctx.save();
+    // 螢幕兩側高速風壓邊框微光
+    if (player.isBoosting && !player.crashed) {
+        const edgeGradLeft = ctx.createLinearGradient(0, 0, 50, 0);
+        edgeGradLeft.addColorStop(0, 'rgba(14, 165, 233, 0.22)');
+        edgeGradLeft.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        ctx.fillStyle = edgeGradLeft;
+        ctx.fillRect(0, 0, 50, canvas.height);
+
+        const edgeGradRight = ctx.createLinearGradient(canvas.width, 0, canvas.width - 50, 0);
+        edgeGradRight.addColorStop(0, 'rgba(14, 165, 233, 0.22)');
+        edgeGradRight.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        ctx.fillStyle = edgeGradRight;
+        ctx.fillRect(canvas.width - 50, 0, 50, canvas.height);
+    }
+
+    // 垂直高速氣流線
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    speedLines.forEach(line => {
+        ctx.globalAlpha = Math.min(1, line.life * 2);
+        ctx.beginPath();
+        ctx.moveTo(line.x, line.y);
+        ctx.lineTo(line.x, line.y + line.len);
+        ctx.stroke();
+    });
+    ctx.restore();
+}
+
+// 繪製雪道兩側邊界標示桿
+function drawSideFlags() {
+    const spacingMeters = 25;
+    const firstMarker = Math.floor(distanceTraveled / spacingMeters) * spacingMeters;
+    for (let m = firstMarker; m < distanceTraveled + 60; m += spacingMeters) {
+        if (m <= 0 || m >= GOAL_DISTANCE) continue;
+        const y = player.y + (m - distanceTraveled) * PIXELS_PER_METER;
+        const isRed = (m / spacingMeters) % 2 === 0;
+        const color = isRed ? '#ef4444' : '#0284c7';
+
+        // 左側標桿
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(14, y - 16, 3, 18);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(17, y - 16);
+        ctx.lineTo(31, y - 11);
+        ctx.lineTo(17, y - 6);
+        ctx.fill();
+
+        // 右側標桿
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(canvas.width - 17, y - 16, 3, 18);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width - 17, y - 16);
+        ctx.lineTo(canvas.width - 31, y - 11);
+        ctx.lineTo(canvas.width - 17, y - 6);
+        ctx.fill();
+    }
+}
+
+// 繪製每 500 公尺距離提示橫線
+function drawDistanceMarkers() {
+    distanceMarkers.forEach(marker => {
+        const y = player.y + (marker.distance - distanceTraveled) * PIXELS_PER_METER;
+        if (y > -40 && y < canvas.height + 40) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.25)';
+            ctx.setLineDash([10, 10]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(35, y);
+            ctx.lineTo(canvas.width - 35, y);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(2, 132, 199, 0.65)';
+            ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`🚩 已滑行 ${marker.distance} 公尺 (剩餘 ${GOAL_DISTANCE - marker.distance}m)`, 42, y - 6);
+            ctx.restore();
+        }
+    });
+}
+
+// 繪製終點線拱門與方格旗線
+function drawFinishLine() {
+    const finishY = player.y + (GOAL_DISTANCE - distanceTraveled) * PIXELS_PER_METER;
+    if (finishY < -80 || finishY > canvas.height + 80) return;
+
+    ctx.save();
+    // 黑白方格終點線
+    const squareSize = 14;
+    const cols = Math.floor((canvas.width - 60) / squareSize);
+    const startX = (canvas.width - cols * squareSize) / 2;
+
+    for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < cols; col++) {
+            ctx.fillStyle = (row + col) % 2 === 0 ? '#0f172a' : '#ffffff';
+            ctx.fillRect(startX + col * squareSize, finishY + row * squareSize, squareSize, squareSize);
+        }
+    }
+
+    // 兩側終點充氣柱與橫幅
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(startX - 12, finishY - 48, 12, 76);
+    ctx.fillRect(startX + cols * squareSize, finishY - 48, 12, 76);
+
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(startX - 12, finishY - 56, cols * squareSize + 24, 24);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 15px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🏁 終 點 線 FINISH 🏁', canvas.width / 2, finishY - 39);
+    ctx.restore();
+}
+
+// 繪製滑雪板雙軌痕跡
+function drawSkiTracks() {
+    if (skiTracks.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+
+    [-6, 6].forEach(offset => {
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < skiTracks.length; i++) {
+            const t = skiTracks[i];
+            const ty = player.y + (t.distance - distanceTraveled) * PIXELS_PER_METER;
+            if (ty < -20) continue;
+            const tx = t.x + Math.cos(t.angle) * offset;
+            if (!started) {
+                ctx.moveTo(tx, ty);
+                started = true;
+            } else {
+                ctx.lineTo(tx, ty);
+            }
+        }
+        ctx.stroke();
+    });
+    ctx.restore();
+}
+
+// 繪製三大障礙物
+function drawObstacle(obs, y) {
+    ctx.save();
+    ctx.translate(obs.x, y);
+    ctx.scale(obs.scale, obs.scale);
+
+    if (obs.type === 'tree') {
+        // 1. 高大冷杉樹
+        // 地面陰影
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(0, 6, 22, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 樹幹
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-5, -12, 10, 18);
+
+        // 三層松針樹冠與積雪高光
+        const layers = [
+            { y: -10, w: 28, h: 28, color: '#15803d' },
+            { y: -26, w: 23, h: 25, color: '#16a34a' },
+            { y: -42, w: 17, h: 22, color: '#22c55e' }
+        ];
+        layers.forEach(l => {
+            ctx.fillStyle = l.color;
+            ctx.beginPath();
+            ctx.moveTo(0, l.y - l.h);
+            ctx.lineTo(-l.w, l.y);
+            ctx.lineTo(l.w, l.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // 樹梢積雪
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(0, l.y - l.h);
+            ctx.lineTo(-l.w * 0.42, l.y - l.h * 0.52);
+            ctx.lineTo(0, l.y - l.h * 0.62);
+            ctx.lineTo(l.w * 0.42, l.y - l.h * 0.52);
+            ctx.closePath();
+            ctx.fill();
+        });
+
+    } else if (obs.type === 'rock') {
+        // 2. 雪地巨石
+        // 地面陰影
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0, 8, 28, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 岩石主體
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.moveTo(-26, 6);
+        ctx.lineTo(-20, -14);
+        ctx.lineTo(-4, -22);
+        ctx.lineTo(16, -16);
+        ctx.lineTo(26, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        // 岩石暗面立體感
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(4, -20);
+        ctx.lineTo(16, -16);
+        ctx.lineTo(26, 5);
+        ctx.lineTo(6, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // 岩石頂部覆雪
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(-18, -11);
+        ctx.lineTo(-4, -22);
+        ctx.lineTo(14, -15);
+        ctx.lineTo(4, -9);
+        ctx.lineTo(-7, -13);
+        ctx.closePath();
+        ctx.fill();
+
+    } else if (obs.type === 'snowball') {
+        // 3. 滾動大雪球
+        // 地面陰影
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0, 16, 20, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.rotate(obs.rotation);
+
+        // 雪球本體漸層
+        const grad = ctx.createRadialGradient(-6, -6, 3, 0, 0, 20);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.75, '#e0f2fe');
+        grad.addColorStop(1, '#bae6fd');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 雪球滾動紋理 (讓人一眼看出它在旋轉移動)
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0.2, 2.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 3.4, 5.2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+// 繪製玩家滑雪者角色 (含正常滑行與摔倒四腳朝天動畫)
+function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // 無敵保護期間閃爍效果
+    if (player.invulnerableTimer > 0 && Math.floor(player.invulnerableTimer * 14) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+    }
+
+    if (player.crashed) {
+        // 【滑倒狀態繪製】：人物翻倒在雪地、雪板交叉、頭頂暈眩星星旋轉
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 24, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 交叉飛出的滑雪板
+        ctx.save();
+        ctx.rotate(0.6);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-22, -4, 44, 5);
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-0.7);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-20, 4, 40, 5);
+        ctx.restore();
+
+        // 倒地的身體 (亮橘色滑雪服)
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(-4, 2, 14, 9, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 頭盔
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(10, -2, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 頭頂旋轉暈眩星星 💫
+        const starTime = performance.now() / 180;
+        for (let i = 0; i < 3; i++) {
+            const a = starTime + (i * Math.PI * 2) / 3;
+            const sx = Math.cos(a) * 16;
+            const sy = -18 + Math.sin(a) * 5;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else {
+        // 【正常滑行狀態繪製】
+        ctx.rotate(player.angle);
+
+        // 俯衝加速時的破風氣流尾焰光環
+        if (player.isBoosting) {
+            ctx.strokeStyle = 'rgba(14, 165, 233, 0.75)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 22, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+        }
+
+        // 地面陰影
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.15)';
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 15, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 雙腳滑雪板
+        ctx.fillStyle = '#0284c7';
+        [-6, 6].forEach(sx => {
+            ctx.beginPath();
+            ctx.roundRect(sx - 2.5, -14, 5, 32, 3);
+            ctx.fill();
+        });
+
+        // 滑雪杖
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-11, -2);
+        ctx.lineTo(-17, -18);
+        ctx.moveTo(11, -2);
+        ctx.lineTo(17, -18);
+        ctx.stroke();
+
+        // 身體 (鮮明高對比的亮橘色防風滑雪外套)
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.roundRect(-10, -10, 20, 18, 7);
+        ctx.fill();
+
+        // 圍巾飄動細節
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-7, -11, 14, 4);
+
+        // 頭盔與護目鏡
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -15, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 護目鏡反光鏡片
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(-6, -15, 12, 5, 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+// 繪製雪花粒子
+function drawParticles() {
+    ctx.save();
+    // 噴濺雪花
+    sprayParticles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // 天空飄雪
+    snowflakes.forEach(s => {
+        ctx.globalAlpha = s.alpha;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * 更新 HUD 數據與結算畫面
+ * ============================================================================
+ */
+function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function updateHUD() {
+    const timeEl = document.getElementById('hud-time');
+    timeEl.textContent = formatTime(remainingTime);
+    if (remainingTime <= 15) {
+        timeEl.classList.add('danger');
+    } else {
+        timeEl.classList.remove('danger');
+    }
+
+    const kmh = player.crashed ? 0 : Math.round(player.speed * 3.6);
+    const speedEl = document.getElementById('hud-speed');
+    speedEl.textContent = `${kmh} km/h`;
+    speedEl.style.color = player.isBoosting ? '#0284c7' : 'var(--slate-dark)';
+
+    document.getElementById('hud-falls').textContent = `${fallCount}`;
+
+    const remainMeters = Math.max(0, Math.ceil(GOAL_DISTANCE - distanceTraveled));
+    document.getElementById('hud-distance').textContent = `剩餘 ${remainMeters}m`;
+
+    const pct = Math.min(100, (distanceTraveled / GOAL_DISTANCE) * 100);
+    document.getElementById('progress-fill').style.width = `${pct}%`;
+
+    // 更新橘色時間配速基準線位置 (隨 90 秒流逝推進，玩家進度條必須超過這條線才來得及完賽)
+    const elapsedRatio = Math.min(100, ((GAME_DURATION - remainingTime) / GAME_DURATION) * 100);
+    document.getElementById('pace-marker').style.left = `${elapsedRatio}%`;
+}
+
+function endGame(isWin) {
+    currentState = isWin ? STATE.WON : STATE.LOST;
+    sound.updateWind(0, false, false);
+
+    const endOverlay = document.getElementById('end-overlay');
+    const endIcon = document.getElementById('end-icon');
+    const endTitle = document.getElementById('end-title');
+    const endSubtitle = document.getElementById('end-subtitle');
+
+    if (isWin) {
+        sound.playWin();
+        endIcon.textContent = '🏆🎉';
+        endTitle.textContent = '恭喜過關！';
+        endTitle.style.color = '#059669';
+        endSubtitle.textContent = '神級操作！你在 90 秒極限內成功衝過終點線！';
+    } else {
+        sound.playLose();
+        endIcon.textContent = '⏰❄️';
+        endTitle.textContent = '時間到，挑戰失敗';
+        endTitle.style.color = '#dc2626';
+        endSubtitle.textContent = '未能在 90 秒內抵達終點！記得在直線空檔多按住「俯衝加速」衝刺！';
+    }
+
+    const timeUsed = GAME_DURATION - remainingTime;
+    document.getElementById('stat-time').textContent = formatTime(timeUsed);
+    document.getElementById('stat-falls').textContent = `${fallCount} 次`;
+    document.getElementById('stat-dist').textContent = `${Math.floor(distanceTraveled)} / ${GOAL_DISTANCE} m`;
+    document.getElementById('stat-maxspeed').textContent = `${maxSpeedReached} km/h`;
+
+    endOverlay.classList.remove('hidden');
+}
+
+/**
+ * ============================================================================
+ * 動畫主迴圈啟動
+ * ============================================================================
+ */
+function gameLoop(timestamp) {
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000); // 限制最大 dt 避免切換分頁瞬間穿牆
+    lastFrameTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * 事件監聽器 (鍵盤、觸控按鈕、畫布點擊、開始/重玩按鈕)
+ * ============================================================================
+ */
+window.addEventListener('keydown', (e) => {
+    switch (e.key) {
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+            keys.left = true;
+            break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+            keys.right = true;
+            break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+            keys.down = true;
+            break;
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+            keys.up = true;
+            break;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    switch (e.key) {
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+            keys.left = false;
+            break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+            keys.right = false;
+            break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+            keys.down = false;
+            break;
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+            keys.up = false;
+            break;
+    }
+});
+
+// 綁定虛擬按鈕觸控與滑鼠事件
+function bindControlButton(btnId, keyName) {
+    const btn = document.getElementById(btnId);
+    const press = (e) => {
+        e.preventDefault();
+        keys[keyName] = true;
+        btn.classList.add('active');
+    };
+    const release = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+        btn.classList.remove('active');
+    };
+
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+}
+
+bindControlButton('btn-left', 'left');
+bindControlButton('btn-right', 'right');
+bindControlButton('btn-up', 'up');
+bindControlButton('btn-down', 'down');
+
+// 直接點擊或按住畫布左右半邊也可控制方向
+function handleCanvasPointerDown(clientX) {
+    if (currentState !== STATE.PLAYING) return;
+    const rect = canvas.getBoundingClientRect();
+    const relX = clientX - rect.left;
+    if (relX < rect.width / 2) {
+        keys.left = true;
+        keys.right = false;
+    } else {
+        keys.right = true;
+        keys.left = false;
+    }
+}
+
+function handleCanvasPointerUp() {
+    keys.left = false;
+    keys.right = false;
+}
+
+canvas.addEventListener('mousedown', (e) => handleCanvasPointerDown(e.clientX));
+window.addEventListener('mouseup', handleCanvasPointerUp);
+
+canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+        handleCanvasPointerDown(e.touches[0].clientX);
+    }
+}, { passive: true });
+canvas.addEventListener('touchend', handleCanvasPointerUp);
+
+// 音效靜音開關
+document.getElementById('sound-btn').addEventListener('click', () => {
+    const isMuted = sound.toggleMute();
+    document.getElementById('sound-btn').textContent = isMuted ? '🔇' : '🔊';
+});
+
+// 開始與重新遊玩按鈕
+function startGame() {
+    sound.init();
+    sound.startWind();
+    document.getElementById('start-overlay').classList.add('hidden');
+    document.getElementById('end-overlay').classList.add('hidden');
+    resetGame();
+    currentState = STATE.PLAYING;
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+// 視窗載入後初始化場景並啟動動畫迴圈
+window.onload = function () {
+    resizeCanvas();
+    resetGame();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
